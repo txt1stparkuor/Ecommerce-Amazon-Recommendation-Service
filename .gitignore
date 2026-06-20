@@ -44,4 +44,4 @@ venv.bak/
 # Sensitive local environment data
 .idea/vcs.xml
 
- .idea/
+.idea/
