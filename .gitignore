@@ -1,0 +1,47 @@
+### Python Specific ###
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Distribution / packaging
+bin/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual Environments
+venv/
+.venv/
+env/
+.env
+ENV/
+env.bak/
+venv.bak/
+
+### PyCharm / JetBrains Specific ###
+# User-specific files
+.idea/workspace.xml
+.idea/tasks.xml
+.idea/usage6.xml
+.idea/shelf/
+.idea/dictionaries/
+
+# Sensitive local environment data
+.idea/vcs.xml
+
+ .idea/
