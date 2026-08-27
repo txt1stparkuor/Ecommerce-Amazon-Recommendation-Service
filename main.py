@@ -1,10 +1,11 @@
 """
 Recommendation Microservice – FastAPI
-Chạy:  uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+Chạy: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 """
 
 import os
 import logging
+import joblib
 from typing import Optional, List, Dict, Any
 
 from fastapi import FastAPI, Query
@@ -13,7 +14,7 @@ from pydantic import BaseModel
 
 from recommender import HybridRecommender
 
-logging.basicConfig(level=logging.INFO)
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger(__name__)
 
 # ───────────────────── App ─────────────────────
@@ -21,22 +22,32 @@ app = FastAPI(title="E-Commerce Recommendation Service", version="1.0.0")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],          # Cho phép FE gọi trực tiếp (dev)
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
+MODEL_PATH = os.getenv("MODEL_PATH", "models/recommender_model.pkl")
 CSV_PATH = os.getenv("CSV_PATH", "data/amazon.csv")
-engine = HybridRecommender(csv_path=CSV_PATH)
+engine: Optional[HybridRecommender] = None
 
 
-# ───────────── Startup: train models ───────────
+# ───────────── Startup: load models ────────────
 @app.on_event("startup")
 async def startup():
-    logger.info("⏳ Training recommendation models …")
-    engine.train()
-    logger.info("✅ Ready!")
+    global engine
+    if os.path.exists(MODEL_PATH):
+        logger.info("⚡ Loading pre-trained model from %s...", MODEL_PATH)
+        engine = joblib.load(MODEL_PATH)
+        logger.info("✅ Model loaded in < 0.1s!")
+    else:
+        logger.warning("⚠️ %s not found. Training from CSV on startup (fallback)...", MODEL_PATH)
+        engine = HybridRecommender(csv_path=CSV_PATH)
+        engine.train()
+        os.makedirs(os.path.dirname(MODEL_PATH), exist_ok=True)
+        joblib.dump(engine, MODEL_PATH, compress=3)
+        logger.info("✅ Training completed and saved to disk!")
 
 
 # ───────────── DTOs ────────────────────────────
@@ -45,11 +56,13 @@ class TrackRequest(BaseModel):
     productId: str
     interactionType: str = "view"
 
+
 class PagingMeta(BaseModel):
     totalElements: int
     totalPages: int
     pageNum: int
     pageSize: int
+
 
 class PaginatedResponse(BaseModel):
     data: List[Dict[str, Any]]
@@ -73,8 +86,8 @@ def create_paging_meta(total_elements: int, page_num: int, page_size: int) -> Pa
 def health():
     return {
         "status": "healthy",
-        "products": len(engine.products_df) if engine.products_df is not None else 0,
-        "ratings": len(engine.ratings_df) if engine.ratings_df is not None else 0,
+        "products": len(engine.products_df) if engine and engine.products_df is not None else 0,
+        "ratings": len(engine.ratings_df) if engine and engine.ratings_df is not None else 0,
     }
 
 
@@ -138,11 +151,14 @@ def track(req: TrackRequest):
     return {"message": "tracked"}
 
 
-# 8) Retrain (gọi khi cần)
+# 8) Retrain (gọi khi cần và lưu lại file model)
 @app.post("/api/recommendations/retrain")
 def retrain():
     engine.train()
-    return {"message": "retrained"}
+    os.makedirs(os.path.dirname(MODEL_PATH), exist_ok=True)
+    joblib.dump(engine, MODEL_PATH, compress=3)
+    logger.info("Model retrained and saved to %s", MODEL_PATH)
+    return {"message": "retrained and saved"}
 
 
 # ───────────── Run ─────────────────────────────
