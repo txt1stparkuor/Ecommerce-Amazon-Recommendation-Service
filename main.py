@@ -86,8 +86,6 @@ def create_paging_meta(total_elements: int, page_num: int, page_size: int) -> Pa
 def health():
     return {
         "status": "healthy",
-        "products": len(engine.products_df) if engine and engine.products_df is not None else 0,
-        "ratings": len(engine.ratings_df) if engine and engine.ratings_df is not None else 0,
     }
 
 
